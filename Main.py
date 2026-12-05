@@ -23,7 +23,7 @@ import subprocess
 import math
 import json
 
-from hPyT import maximize_minimize_button # https://pypi.org/project/hPyT/
+from hPyT import maximize_minimize_button, corner_radius # https://pypi.org/project/hPyT/
 
 VERSION = "1.12.3"
 RELEASE_DATE = "23.11.2026"
@@ -55,6 +55,37 @@ FOOTER_FONT = ("Arial", 8, "italic")  # Footer font
 BUTTON_FONT = ("Arial", 11) # Button font
 BUTTON_STYLE = "raised" # Button style
 FRAME_STYLE = "groove" # Frame style
+
+def get_windows_version():
+    """
+    Detect the Windows version.
+
+    Returns:
+        str:
+            - "Windows_11" for Windows 11 (build >= 22000).
+            - "Windows_10" for Windows 10.
+            - "Windows_Unknown" for unsupported or unknown versions.
+    """
+    try:
+        ver = sys.getwindowsversion()
+
+        if ver.major == 10 and ver.build >= 22000:
+            logging.info("Program running on Windows 11")
+            return "Windows_11"
+
+        elif ver.major == 10:
+            logging.info("Program running on Windows 10")
+            return "Windows_10"
+
+        logging.warning(
+            f"Unsupported Windows version: {ver.major}.{ver.minor} "
+            f"(Build {ver.build})"
+        )
+        return "Windows_Unknown"
+
+    except Exception as e:
+        logging.error(f"Could not determine Windows version: {e}")
+        return "Windows_Unknown"
 
 def parse_arguments(args, default_time):
     """Return the configured countdown time, honoring a command-line override."""
@@ -169,6 +200,10 @@ class AutoHibernateApp:
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
+
+        if(get_windows_version() == "Windows_11"):
+            # round-small, square, round
+            corner_radius.set(self.root, style="round-small") 
 
         maximize_minimize_button.hide(self.root)
         self.hibernation_time, self.target_fps, self.show_decimal_seconds = load_config_from_file()
