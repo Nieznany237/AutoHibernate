@@ -185,7 +185,6 @@ class AutoHibernateApp:
         self.hibernation_time = DEFAULT_HIBERNATION_TIME
         self.target_fps = DEFAULT_TARGET_FPS
         self.show_decimal_seconds = False
-        self.countdown_terminated = False
         self.hibernating = False
         self.hibernate_support_cache = None
         self.time_label = None
@@ -313,7 +312,6 @@ class AutoHibernateApp:
         if self.hibernating:
             return
         self.hibernating = True
-        self.countdown_terminated = True
 
         if self.countdown_after_id is not None:
             self.root.after_cancel(self.countdown_after_id)
@@ -372,7 +370,6 @@ class AutoHibernateApp:
     def on_closing(self):
         """Stop pending countdown work and close the window."""
         logging.info("Window closing event triggered.")
-        self.countdown_terminated = True
         if self.countdown_after_id is not None:
             self.root.after_cancel(self.countdown_after_id)
             self.countdown_after_id = None
@@ -397,10 +394,6 @@ class AutoHibernateApp:
         def update_time():
             nonlocal last_displayed_time
             self.countdown_after_id = None
-            if self.countdown_terminated:
-                self.time_label.config(text="Countdown terminated.")
-                self.progress_bar["value"] = 0
-                return
 
             remaining_time = max(deadline - time.monotonic(), 0)
             time_elapsed = total_time - remaining_time
