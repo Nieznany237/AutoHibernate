@@ -21,8 +21,8 @@ except (ImportError, OSError) as error:
 else:
     hpyT_import_error = None
 
-VERSION = "1.12.4 DEV"
-RELEASE_DATE = "x.12.2026"
+VERSION = "1.12.4"
+RELEASE_DATE = "16.12.2026"
 
 # $env:AUTOHIBERNATE_DEV = "1" Enabled
 # $env:AUTOHIBERNATE_DEV = "0" Disabled
@@ -546,7 +546,6 @@ def main():
     root = tk.Tk()
     AutoHibernateApp(root)
     root.mainloop()
-
 
 if __name__ == "__main__":
     main()
