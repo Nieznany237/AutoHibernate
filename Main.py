@@ -51,6 +51,7 @@ if DEV_MODE:
 # Application settings
 DEFAULT_HIBERNATION_TIME = 10  # Countdown time to hibernation (in seconds)
 DEFAULT_TARGET_FPS = 25  # Default frame rate
+MAX_TARGET_FPS = 60
 KEYBINDS_ENABLED = True  # Set to False to disable keybinds
 DEFAULT_FONT = ("Arial", 13)  # Font used in the application
 FOOTER_FONT = ("Arial", 8, "italic")  # Footer font
@@ -109,46 +110,85 @@ def parse_arguments(args, default_time):
 # Load config: overrides defaults if present, creates config file if missing or invalid
 def load_config_from_file():
     '''Load HIBERNATION_TIME, TARGET_FPS, and SHOW_DECIMAL_SECONDS from config.json, create file/folder if missing or invalid. Returns the loaded or default values.'''
-    
-    # C:\Users\{USERNAME}\AppData\Roaming\Nieznany237\AutoHibernate
-    config_dir = os.path.join(
-        os.getenv("APPDATA"),
-        "Nieznany237",
-        "AutoHibernate"
-    )
-    config_file = os.path.join(config_dir, "config.json")
-    logging.debug("Config file path: %s", config_file)
+
     defaults = {
         'HIBERNATION_TIME': DEFAULT_HIBERNATION_TIME,
         'TARGET_FPS': DEFAULT_TARGET_FPS,
         'SHOW_DECIMAL_SECONDS': False,
     }
-    hib_time = defaults['HIBERNATION_TIME']
-    target_fps = defaults['TARGET_FPS']
-    show_decimal_seconds = defaults['SHOW_DECIMAL_SECONDS']
+    data = defaults.copy()
+    appdata = os.getenv("APPDATA")
 
-    if not os.path.exists(config_dir):
-        os.makedirs(config_dir, exist_ok=True)
-        logging.info("Created config directory: %s", config_dir)
-    if not os.path.exists(config_file):
-        with open(config_file, 'w', encoding='utf-8') as f:
-            json.dump(defaults, f, indent=4)
-        logging.info("Created config file with defaults: %s", config_file)
+    if not appdata:
+        logging.warning("APPDATA is not set; using default configuration.")
     else:
+        # C:\Users\{USERNAME}\AppData\Roaming\Nieznany237\AutoHibernate
+        config_dir = os.path.join(appdata, "Nieznany237", "AutoHibernate")
+        config_file = os.path.join(config_dir, "config.json")
+        logging.debug("Config file path: %s", config_file)
+
+        def write_defaults():
+            try:
+                with open(config_file, 'w', encoding='utf-8') as config:
+                    json.dump(defaults, config, indent=4)
+            except OSError as error:
+                logging.warning(
+                    "Could not write config.json; using defaults. Error: %s",
+                    error
+                )
+                return
+            logging.info("Wrote default configuration to %s", config_file)
+
         try:
-            with open(config_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            hib_time = data.get('HIBERNATION_TIME', hib_time)
-            target_fps = data.get('TARGET_FPS', target_fps)
-            show_decimal_seconds = data.get('SHOW_DECIMAL_SECONDS', show_decimal_seconds)
-        except Exception as e:
-            logging.warning("Failed to load config.json, using defaults. Error: %s", e)
-            with open(config_file, 'w', encoding='utf-8') as f:
-                json.dump(defaults, f, indent=4)
-            logging.info("Recreated config file with defaults: %s", config_file)
-            hib_time = defaults['HIBERNATION_TIME']
-            target_fps = defaults['TARGET_FPS']
-            show_decimal_seconds = defaults['SHOW_DECIMAL_SECONDS']
+            os.makedirs(config_dir, exist_ok=True)
+        except OSError as error:
+            logging.warning(
+                "Could not access config directory; using defaults. Error: %s",
+                error
+            )
+        else:
+            if not os.path.exists(config_file):
+                write_defaults()
+            else:
+                try:
+                    with open(config_file, 'r', encoding='utf-8') as config:
+                        data = json.load(config)
+                    if not isinstance(data, dict):
+                        raise ValueError("config.json must contain a JSON object")
+                except OSError as error:
+                    data = defaults.copy()
+                    logging.warning(
+                        "Could not read config.json; using defaults. Error: %s",
+                        error
+                    )
+                except ValueError as error:
+                    data = defaults.copy()
+                    backup_file = f"{config_file}.bak"
+                    backup_index = 1
+                    while os.path.exists(backup_file):
+                        backup_file = f"{config_file}.bak.{backup_index}"
+                        backup_index += 1
+                    try:
+                        os.replace(config_file, backup_file)
+                    except OSError as backup_error:
+                        logging.warning(
+                            "Invalid config.json could not be backed up; "
+                            "the original file was kept. Error: %s",
+                            backup_error
+                        )
+                    else:
+                        logging.warning(
+                            "Invalid config.json moved to %s; recreating defaults.",
+                            backup_file
+                        )
+                        write_defaults()
+
+    hib_time = data.get('HIBERNATION_TIME', defaults['HIBERNATION_TIME'])
+    target_fps = data.get('TARGET_FPS', defaults['TARGET_FPS'])
+    show_decimal_seconds = data.get(
+        'SHOW_DECIMAL_SECONDS',
+        defaults['SHOW_DECIMAL_SECONDS']
+    )
 
     # Validate hib_time
     if (
@@ -167,13 +207,22 @@ def load_config_from_file():
     ):
         logging.warning("TARGET_FPS is set to %s, which is invalid. Using default value of %d.", target_fps, defaults['TARGET_FPS'])
         target_fps = defaults['TARGET_FPS']
+    elif target_fps > MAX_TARGET_FPS:
+        logging.warning(
+            "TARGET_FPS is set to %s, which exceeds the maximum of %d. "
+            "Capping it at %d.",
+            target_fps,
+            MAX_TARGET_FPS,
+            MAX_TARGET_FPS
+        )
+        target_fps = MAX_TARGET_FPS
 
     # Validate show_decimal_seconds
     if not isinstance(show_decimal_seconds, bool):
         logging.warning("SHOW_DECIMAL_SECONDS is set to %s, which is invalid. Using default value of %s.", show_decimal_seconds, defaults['SHOW_DECIMAL_SECONDS'])
         show_decimal_seconds = defaults['SHOW_DECIMAL_SECONDS']
 
-    logging.info("Loaded configuration from config.json:\n* HIBERNATION_TIME=%s, \n* TARGET_FPS=%s, \n* SHOW_DECIMAL_SECONDS=%s", hib_time, target_fps, show_decimal_seconds)
+    logging.info("Effective configuration:\n* HIBERNATION_TIME=%s, \n* TARGET_FPS=%s, \n* SHOW_DECIMAL_SECONDS=%s", hib_time, target_fps, show_decimal_seconds)
     return hib_time, target_fps, show_decimal_seconds
 
 class AutoHibernateApp:
@@ -191,6 +240,7 @@ class AutoHibernateApp:
         self.progress_bar = None
         self.countdown_after_id = None
         self.countdown_terminated = False
+        self._closed = False
 
         self.root.title(
             "Automatic Hibernation [DEV MODE]"
@@ -219,7 +269,7 @@ class AutoHibernateApp:
                 "system supports hibernation.",
                 parent=self.root
             )
-            self.root.destroy()
+            self._destroy_root()
             return
 
         self.countdown()
@@ -298,6 +348,12 @@ class AutoHibernateApp:
         if self.dev_mode:
             self.root.bind("<Control-d>", self.terminate_countdown)
 
+    def _destroy_root(self):
+        if self._closed:
+            return
+        self._closed = True
+        self.root.destroy()
+
     def check_hibernate_support(self):
         """Check and cache whether Windows allows hibernation."""
         if self.hibernate_support_cache is not None:
@@ -335,7 +391,7 @@ class AutoHibernateApp:
         if self.dev_mode:
             
             logging.info("| Hibernation call is disabled (DEV_MODE=True). Skipping system call. |")
-            self.root.destroy()
+            self._destroy_root()
             return
 
         # Use subprocess to call the shutdown command for hibernation
@@ -377,8 +433,7 @@ class AutoHibernateApp:
                 parent=self.root
             )
         finally:
-            if self.root.winfo_exists():
-                self.root.destroy()
+            self._destroy_root()
 
     def on_closing(self):
         """Stop pending countdown work and close the window."""
@@ -386,8 +441,7 @@ class AutoHibernateApp:
             return
         logging.info("Window closing event triggered.")
         self.terminate_countdown()
-        if self.root.winfo_exists():
-            self.root.destroy()
+        self._destroy_root()
 
     def on_return(self, _event):
         del _event

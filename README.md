@@ -66,10 +66,10 @@ On first launch, a config file is created at:
 | Key                    | Default | Description                                  |
 |------------------------|---------|----------------------------------------------|
 | `HIBERNATION_TIME`     | `10`    | Countdown length in seconds (positive integer) |
-| `TARGET_FPS`           | `25`    | Countdown refresh rate                       |
+| `TARGET_FPS`           | `25`    | Countdown refresh rate (capped at 60)         |
 | `SHOW_DECIMAL_SECONDS` | `false` | Show tenths of a second in the countdown     |
 
-Invalid values fall back to the defaults. The command-line option takes priority over the config file.
+Invalid values fall back to the defaults. If the config file is malformed, it is backed up as `config.json.bak` before defaults are recreated (a numbered backup is used if that file already exists). If `%APPDATA%` is unavailable or the config cannot be accessed, the app uses defaults for that run. The command-line option takes priority over the config file.
 
 ## Development
 Set the environment variable below to skip the real hibernation call while testing:
