@@ -1,31 +1,25 @@
-'''Automatic Hibernation Application
-This application automatically puts the system into hibernation after a specified countdown.'''
+"""Automatic Hibernation Application
+This application automatically puts the system into hibernation after a specified countdown."""
 
-from logging import config
-import sys
-import os
-import tkinter as tk
-from tkinter import ttk, messagebox
-
-# Check if the operating system is Windows
-if os.name != "nt":
-    root = tk.Tk()
-    root.withdraw()
-    messagebox.showerror(
-        "Unsupported operating system",
-        "This application can only run on Windows.",
-    )
-    root.destroy()
-    raise SystemExit(1)
-
-import logging
-import time
 import ctypes
-import subprocess
-import math
 import json
+import logging
+import math
+import os
+import subprocess
+import sys
+import time
+import tkinter as tk
+from tkinter import messagebox, ttk
 
-from hPyT import maximize_minimize_button, corner_radius # https://pypi.org/project/hPyT/
+try:
+    from hPyT import maximize_minimize_button, corner_radius # https://pypi.org/project/hPyT/
+except (ImportError, OSError) as error:
+    maximize_minimize_button = None
+    corner_radius = None
+    hpyT_import_error = error
+else:
+    hpyT_import_error = None
 
 VERSION = "1.12.4 DEV"
 RELEASE_DATE = "x.12.2026"
@@ -44,6 +38,12 @@ logging.basicConfig(
         logging.StreamHandler()
     ]
 )
+
+if hpyT_import_error is not None:
+    logging.warning(
+        "hPyT is unavailable; optional window styling is disabled: %s",
+        hpyT_import_error
+    )
 
 if DEV_MODE:
     logging.warning("Development mode is enabled and Hibernation call is disabled.")
@@ -81,13 +81,15 @@ def get_windows_version():
             return "Windows_10"
 
         logging.warning(
-            f"Unsupported Windows version: {ver.major}.{ver.minor} "
-            f"(Build {ver.build})"
+            "Unsupported Windows version: %s.%s (Build %s)",
+            ver.major,
+            ver.minor,
+            ver.build
         )
         return "Windows_Unknown"
 
     except Exception as e:
-        logging.error(f"Could not determine Windows version: {e}")
+        logging.error("Could not determine Windows version: %s", e)
         return "Windows_Unknown"
 
 def parse_arguments(args, default_time):
@@ -109,7 +111,7 @@ def parse_arguments(args, default_time):
 
 # Load config: overrides defaults if present, creates config file if missing or invalid
 def load_config_from_file():
-    '''Load HIBERNATION_TIME, TARGET_FPS, and SHOW_DECIMAL_SECONDS from config.json, create file/folder if missing or invalid. Returns the loaded or default values.'''
+    """Load configuration values, creating defaults when needed."""
 
     defaults = {
         'HIBERNATION_TIME': DEFAULT_HIBERNATION_TIME,
@@ -225,6 +227,21 @@ def load_config_from_file():
     logging.info("Effective configuration:\n* HIBERNATION_TIME=%s, \n* TARGET_FPS=%s, \n* SHOW_DECIMAL_SECONDS=%s", hib_time, target_fps, show_decimal_seconds)
     return hib_time, target_fps, show_decimal_seconds
 
+def set_window_icon(root):
+    """Set the window icon at runtime."""
+    try:
+        if getattr(sys, 'frozen', False):
+            icon_path = os.path.join(os.path.dirname(sys.executable), 'icon.ico')
+            if not os.path.exists(icon_path):
+                icon_path = os.path.join(os.getcwd(), 'icon.ico')
+        else:
+            icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.ico')
+
+        if os.path.exists(icon_path):
+            root.iconbitmap(icon_path)
+    except Exception:
+        logging.exception("Failed to set app icon")
+
 class AutoHibernateApp:
     """Own the application window, configuration, and countdown lifecycle."""
 
@@ -251,11 +268,21 @@ class AutoHibernateApp:
         self.root.attributes("-topmost", True)
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
 
-        if(get_windows_version() == "Windows_11"):
+        if get_windows_version() == "Windows_11" and corner_radius is not None:
             # round-small, square, round
-            corner_radius.set(self.root, style="round-small") 
+            try:
+                corner_radius.set(self.root, style="round-small")
+            except Exception as error:
+                logging.warning("Could not set rounded window corners: %s", error)
 
-        maximize_minimize_button.hide(self.root)
+        if maximize_minimize_button is not None:
+            try:
+                maximize_minimize_button.hide(self.root)
+            except Exception as error:
+                logging.warning(
+                    "Could not hide the maximize/minimize buttons: %s",
+                    error
+                )
         self.hibernation_time, self.target_fps, self.show_decimal_seconds = load_config_from_file()
         self.hibernation_time = parse_arguments(sys.argv, self.hibernation_time)
         self._build_widgets()
@@ -277,7 +304,7 @@ class AutoHibernateApp:
     def _build_widgets(self):
         self.root.after(100, self.root.focus_force)
 
-        # Bind keybinds after a short delay to ensure the window is fully initialized
+        # Delay keybinds briefly to prevent accidental activation during startup.
         if KEYBINDS_ENABLED:
             self.root.after(600, self._bind_keybinds)
 
@@ -364,8 +391,8 @@ class AutoHibernateApp:
             hibernate_check.argtypes = []
             hibernate_check.restype = ctypes.c_ubyte
             self.hibernate_support_cache = bool(hibernate_check())
-        except (AttributeError, OSError) as error:
-            logging.exception("Error checking hibernation support - %s", error)
+        except (AttributeError, OSError):
+            logging.exception("Error checking hibernation support")
             self.hibernate_support_cache = False
 
         logging.info("Hibernation supported: %s", self.hibernate_support_cache)
@@ -396,12 +423,14 @@ class AutoHibernateApp:
 
         # Use subprocess to call the shutdown command for hibernation
         try:
-            startupinfo = subprocess.STARTUPINFO()
-            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            shutdown_executable = os.path.join(
+                os.environ["SystemRoot"],
+                "System32",
+                "shutdown.exe"
+            )
             subprocess.run(
-                ["shutdown", "/h"],
+                [shutdown_executable, "/h"],
                 check=True,
-                startupinfo=startupinfo,
                 creationflags=subprocess.CREATE_NO_WINDOW
             )
         except subprocess.CalledProcessError as error:
@@ -502,25 +531,18 @@ class AutoHibernateApp:
 
         update_time()
 
-def set_window_icon(root):
-    """Sets the window icon at runtime"""
-    try:
-        if getattr(sys, 'frozen', False):
-            # Running as compiled executable
-            icon_path = os.path.join(os.path.dirname(sys.executable), 'icon.ico')
-            if not os.path.exists(icon_path):
-                icon_path = os.path.join(os.getcwd(), 'icon.ico')
-        else:
-            # Running as Python script
-            icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.ico')
-        
-        if os.path.exists(icon_path):
-            root.iconbitmap(icon_path)
-    except Exception:
-        logging.exception("Failed to set app icon")
-
 def main():
     """Create the application and start the Tk event loop."""
+    if os.name != "nt":
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror(
+            "Unsupported operating system",
+            "This application can only run on Windows.",
+        )
+        root.destroy()
+        raise SystemExit(1)
+
     root = tk.Tk()
     AutoHibernateApp(root)
     root.mainloop()

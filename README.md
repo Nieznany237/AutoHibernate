@@ -16,7 +16,7 @@ A small Windows utility that hibernates your PC after a short countdown. Launch 
 - Windows with hibernation enabled (`powercfg /hibernate on`)
 - Python 3.13 or later
 - Tkinter
-- [hPyT](https://github.com/Zingzy/hPyT)
+- Optional: [hPyT](https://github.com/Zingzy/hPyT) for title-bar styling
 
 ## Installation
 1. Download the source code from the repository.
