@@ -1,11 +1,13 @@
 '''Automatic Hibernation Application
 This application automatically puts the system into hibernation after a specified countdown.'''
 
+from logging import config
 import sys
 import os
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+# Check if the operating system is Windows
 if os.name != "nt":
     root = tk.Tk()
     root.withdraw()
@@ -25,8 +27,8 @@ import json
 
 from hPyT import maximize_minimize_button, corner_radius # https://pypi.org/project/hPyT/
 
-VERSION = "1.12.3"
-RELEASE_DATE = "23.11.2026"
+VERSION = "1.12.4 DEV"
+RELEASE_DATE = "x.12.2026"
 
 # $env:AUTOHIBERNATE_DEV = "1" Enabled
 # $env:AUTOHIBERNATE_DEV = "0" Disabled
@@ -171,9 +173,7 @@ def load_config_from_file():
         logging.warning("SHOW_DECIMAL_SECONDS is set to %s, which is invalid. Using default value of %s.", show_decimal_seconds, defaults['SHOW_DECIMAL_SECONDS'])
         show_decimal_seconds = defaults['SHOW_DECIMAL_SECONDS']
 
-    logging.info("Loaded HIBERNATION_TIME from config: %s", hib_time)
-    logging.info("Loaded TARGET_FPS from config: %s", target_fps)
-    logging.info("Loaded SHOW_DECIMAL_SECONDS from config: %s", show_decimal_seconds)
+    logging.info("Loaded configuration from config.json:\n* HIBERNATION_TIME=%s, \n* TARGET_FPS=%s, \n* SHOW_DECIMAL_SECONDS=%s", hib_time, target_fps, show_decimal_seconds)
     return hib_time, target_fps, show_decimal_seconds
 
 class AutoHibernateApp:
@@ -190,6 +190,7 @@ class AutoHibernateApp:
         self.time_label = None
         self.progress_bar = None
         self.countdown_after_id = None
+        self.countdown_terminated = False
 
         self.root.title(
             "Automatic Hibernation [DEV MODE]"
@@ -225,9 +226,10 @@ class AutoHibernateApp:
 
     def _build_widgets(self):
         self.root.after(100, self.root.focus_force)
+
+        # Bind keybinds after a short delay to ensure the window is fully initialized
         if KEYBINDS_ENABLED:
-            self.root.bind("<Escape>", self.on_escape)
-            self.root.bind("<Return>", self.on_return)
+            self.root.after(600, self._bind_keybinds)
 
         set_window_icon(self.root) 
 
@@ -260,25 +262,25 @@ class AutoHibernateApp:
         button_frame.grid_columnconfigure(0, weight=1, uniform="buttons")
         button_frame.grid_columnconfigure(1, weight=1, uniform="buttons")
 
-        cancel_button = tk.Button(
+        self.cancel_button = tk.Button(
             button_frame, text="Cancel", font=BUTTON_FONT,
             width=15,
             height=2,
             relief=BUTTON_STYLE,
-            border=2,
+            borderwidth=2,
             command=self.on_closing
         )
-        cancel_button.grid(row=0, column=0, sticky="ew", padx=(3, 1), pady=(0, 3))
+        self.cancel_button.grid(row=0, column=0, sticky="ew", padx=(3, 1), pady=(0, 3))
 
-        hibernate_button = tk.Button(
+        self.hibernate_button = tk.Button(
             button_frame, text="Hibernate Now", font=BUTTON_FONT,
             width=17,
             height=2,
             relief=BUTTON_STYLE,
-            border=2,
+            borderwidth=2,
             command=self.hibernate_system_call
         )
-        hibernate_button.grid(row=0, column=1, sticky="ew", padx=(1, 3), pady=(0, 3))
+        self.hibernate_button.grid(row=0, column=1, sticky="ew", padx=(1, 3), pady=(0, 3))
 
         version_label = tk.Label(
             self.root,
@@ -289,6 +291,12 @@ class AutoHibernateApp:
             justify="right"
         )
         version_label.place(relx=1.0, rely=1.0, anchor="se", x=-8, y=0)
+
+    def _bind_keybinds(self):
+        self.root.bind("<Escape>", self.on_escape)
+        self.root.bind("<Return>", self.on_return)
+        if self.dev_mode:
+            self.root.bind("<Control-d>", self.terminate_countdown)
 
     def check_hibernate_support(self):
         """Check and cache whether Windows allows hibernation."""
@@ -313,19 +321,24 @@ class AutoHibernateApp:
             return
         self.hibernating = True
 
-        if self.countdown_after_id is not None:
-            self.root.after_cancel(self.countdown_after_id)
-            self.countdown_after_id = None
-
         logging.info("Calling system hibernation")
-        self.time_label.config(text="Hibernating...\n")
-        self.root.update_idletasks()
 
+        self.terminate_countdown()
+        self.time_label.config(text="Hibernating...\n")
+        self.cancel_button.config(state="disabled")
+        self.hibernate_button.config(state="disabled")
+
+        self.root.update_idletasks()
+        self.root.update() # refresh the GUI to show the "Hibernating..." message before the system call
+
+        # Handle development mode: skip actual hibernation call
         if self.dev_mode:
+            
             logging.info("| Hibernation call is disabled (DEV_MODE=True). Skipping system call. |")
             self.root.destroy()
             return
 
+        # Use subprocess to call the shutdown command for hibernation
         try:
             startupinfo = subprocess.STARTUPINFO()
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -369,10 +382,10 @@ class AutoHibernateApp:
 
     def on_closing(self):
         """Stop pending countdown work and close the window."""
+        if self.hibernating:   # hibernation already committed; ignore Cancel / Esc / X
+            return
         logging.info("Window closing event triggered.")
-        if self.countdown_after_id is not None:
-            self.root.after_cancel(self.countdown_after_id)
-            self.countdown_after_id = None
+        self.terminate_countdown()
         if self.root.winfo_exists():
             self.root.destroy()
 
@@ -384,6 +397,18 @@ class AutoHibernateApp:
         del _event
         self.on_closing()
 
+    def terminate_countdown(self, _event=None):
+        """Stop the countdown."""
+        self.countdown_terminated = True
+        if self.countdown_after_id is not None:
+            self.root.after_cancel(self.countdown_after_id)
+            self.countdown_after_id = None
+            self.time_label.config(text="Countdown terminated\n")
+            # self.progress_bar["value"] = 100
+            logging.info("Countdown terminated.")
+        else:
+            logging.debug("No countdown scheduled to cancel.")
+
     def countdown(self):
         """Update the countdown from a monotonic deadline."""
         total_time = self.hibernation_time
@@ -394,6 +419,8 @@ class AutoHibernateApp:
         def update_time():
             nonlocal last_displayed_time
             self.countdown_after_id = None
+            if self.countdown_terminated:
+                return
 
             remaining_time = max(deadline - time.monotonic(), 0)
             time_elapsed = total_time - remaining_time
