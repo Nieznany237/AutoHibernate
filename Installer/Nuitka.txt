@@ -1,19 +1,7 @@
+[Old]
 python -m nuitka --lto=no --windows-console-mode=disable --standalone --assume-yes-for-downloads --jobs=6 --enable-plugin=tk-inter --windows-icon-from-ico=icon.ico --nofollow-import-to=tkinter.test --msvc=latest --include-data-files=icon.ico=icon.ico --output-filename=AutoHibernate --copyright="© 2026 Nieznany237 (MIT License)" --product-name="Automatic Hibernation" --company-name=Nieznany237 --file-description="Automatic Hibernation" --file-version=1.12.4.0 --product-version=1.12.4.0 main.py
 
 python -m nuitka `
-    --standalone `
-    --windows-console-mode=disable `
-    --msvc=latest `
-    --lto=no `
     --jobs=6 `
     --assume-yes-for-downloads `
-    --enable-plugin=tk-inter `
-    --nofollow-import-to=tkinter.test `
-    --windows-icon-from-ico=icon.ico `
-    --include-data-files=icon.ico=icon.ico `
-    --output-filename=AutoHibernate `
-    --product-name="Automatic Hibernation" `
-    --company-name=Nieznany237 `
-    --file-description="Automatic Hibernation" `
-    --copyright="© 2026 Nieznany237 (MIT License)" `
     main.py

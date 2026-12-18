@@ -1,9 +1,35 @@
-
-
 """Automatic Hibernation Application
-This application automatically puts the system into hibernation after a specified countdown."""
+This application automatically puts the system into hibernation after a specified countdown.""" 
 
+# ========================
+#   Nuitka configuration
+# ========================
+
+# General
+# nuitka-project: --standalone
+# nuitka-project: --msvc=latest
+# nuitka-project: --lto=no
+
+# Python and plugins
 # nuitka-project: --python-flag=no_asserts,no_docstrings
+# nuitka-project: --enable-plugin=tk-inter
+# nuitka-project: --nofollow-import-to=tkinter.test
+
+# Windows
+# nuitka-project: --windows-icon-from-ico=icon.ico
+# nuitka-project: --windows-console-mode=disable
+
+# Files
+# nuitka-project: --include-data-files=icon.ico=icon.ico
+
+# Application metadata
+# nuitka-project: --output-filename=AutoHibernate
+# nuitka-project: --product-name="Automatic Hibernation"
+# nuitka-project: --company-name=Nieznany237
+# nuitka-project: --file-description="Automatic Hibernation"
+# nuitka-project: --copyright="© 2026 Nieznany237 (MIT License)"
+
+# Version
 # nuitka-project: --file-version=1.12.4
 # nuitka-project: --product-version=1.12.4
 
