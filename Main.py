@@ -1,5 +1,15 @@
+
+
 """Automatic Hibernation Application
 This application automatically puts the system into hibernation after a specified countdown."""
+
+# nuitka-project: --python-flag=no_asserts,no_docstrings
+# nuitka-project: --file-version=1.12.4
+# nuitka-project: --product-version=1.12.4
+
+VERSION = "1.12.4"
+RELEASE_DATE = "16.12.2026"
+
 
 import ctypes
 import json
@@ -20,9 +30,6 @@ except (ImportError, OSError) as error:
     hpyT_import_error = error
 else:
     hpyT_import_error = None
-
-VERSION = "1.12.4"
-RELEASE_DATE = "16.12.2026"
 
 # $env:AUTOHIBERNATE_DEV = "1" Enabled
 # $env:AUTOHIBERNATE_DEV = "0" Disabled
