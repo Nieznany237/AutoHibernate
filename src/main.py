@@ -9,7 +9,7 @@ This application automatically puts the system into hibernation after a specifie
 # nuitka-project: --standalone
 # nuitka-project: --msvc=latest
 # nuitka-project: --lto=no
-# nuitka-project: --output-dir=../build/nuitka
+# nuitka-project: --output-dir=build/nuitka
 
 # Python and plugins
 # nuitka-project: --python-flag=no_asserts,no_docstrings
@@ -17,11 +17,11 @@ This application automatically puts the system into hibernation after a specifie
 # nuitka-project: --nofollow-import-to=tkinter.test
 
 # Windows
-# nuitka-project: --windows-icon-from-ico=../assets/icon.ico
+# nuitka-project: --windows-icon-from-ico=assets/icon.ico
 # nuitka-project: --windows-console-mode=disable
 
 # Files
-# nuitka-project: --include-data-files=../assets/icon.ico=icon.ico
+# nuitka-project: --include-data-files=assets/icon.ico=icon.ico
 
 # Application metadata
 # nuitka-project: --output-filename=AutoHibernate

@@ -4,4 +4,4 @@ python -m nuitka --lto=no --windows-console-mode=disable --standalone --assume-y
 python -m nuitka `
     --jobs=6 `
     --assume-yes-for-downloads `
-    main.py
+    src/main.py
