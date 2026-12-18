@@ -1,9 +1,25 @@
-changelog.md
-#/Installer
-/Test
-/main.build
-/main.dist
-/main.onefile-build
+
+# Build artifacts
+/build/
+/main.build/
+/main.dist/
+/main.onefile-build/
+
+# Installer
+/Installer/
+
+# Tests
+/Test/
+
+# Python
 **/__pycache__/
-**.exe
-.vscode
+*.py[cod]
+
+# Executables
+*.exe
+
+# IDE
+.vscode/
+
+# Changelog
+changelog.md
