@@ -1,4 +1,4 @@
-#define MyAppVersion GetVersionNumbersString("..\main.dist\AutoHibernate.exe")
+#define MyAppVersion GetVersionNumbersString("..\build\nuitka\main.dist\AutoHibernate.exe")
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application. Do not use the same AppId value in installers for other applications.
@@ -26,9 +26,9 @@ LicenseFile=..\LICENSE
 ; Remove the following line to run in administrative install mode (install for all users).
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-OutputDir=.
+OutputDir=..\build\installer
 OutputBaseFilename=AutoHibernate-Setup-{#MyAppVersion}
-SetupIconFile=..\icon.ico
+SetupIconFile=..\assets\icon.ico
 SolidCompression=yes
 WizardStyle=modern
 
@@ -44,11 +44,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{userappdata}\Nieznany237\AutoHibernate"
-
 [Files]
-Source: "..\main.dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\nuitka\main.dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirsirs
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files.
 
 [Icons]
