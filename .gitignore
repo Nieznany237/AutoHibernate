@@ -9,7 +9,7 @@
 /Installer/
 
 # Tests
-/Test/
+/experiments/
 
 # Python
 **/__pycache__/
