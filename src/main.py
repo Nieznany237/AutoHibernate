@@ -466,12 +466,13 @@ class AutoHibernateApp:
         logging.info("Calling system hibernation")
 
         self.terminate_countdown()
-        self.time_label.config(text="Hibernating...\n")
+        # The reason for the extra spaces is to force the label text to overwrite prevous text and avoid visual.
+        self.time_label.config(text="         Hibernating...         \n")
         self.cancel_button.config(state="disabled")
         self.hibernate_button.config(state="disabled")
 
         self.root.update_idletasks()
-        self.root.update() # refresh the GUI to show the "Hibernating..." message before the system call
+        # self.root.update() # refresh the GUI to show the "Hibernating..." message before the system call
 
         # Handle development mode: skip actual hibernation call
         if self.dev_mode:
