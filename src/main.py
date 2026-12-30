@@ -31,12 +31,13 @@ This application automatically puts the system into hibernation after a specifie
 # nuitka-project: --copyright="© 2026 Nieznany237 (MIT License)"
 
 # Version
-# nuitka-project: --file-version=1.12.5
-# nuitka-project: --product-version=1.12.5
+# nuitka-project: --file-version=1.13.0
+# nuitka-project: --product-version=1.13.0
 
-VERSION = "1.12.5"
-RELEASE_DATE = "21.12.2026"
+VERSION = "1.13.0"
+RELEASE_DATE = "30.12.2026"
 
+import argparse
 import ctypes
 import json
 import logging
@@ -126,22 +127,46 @@ def get_windows_version():
         logging.error("Could not determine Windows version: %s", e)
         return "Windows_Unknown"
 
-def parse_arguments(args, default_time):
-    """Return the configured countdown time, honoring a command-line override."""
-    if len(args) >= 3 and args[1] in ("/t", "-t", "--time"):
-        try:
-            custom_time = int(args[2])
-            if custom_time > 0:
-                logging.info("Using hibernation time from arguments: %d", custom_time)
-                return custom_time
-            elif custom_time == 0:
-                logging.warning("Custom time [arg] is 0. Setting hibernation time to minimum of 0.1 second.")
-                return 0.1
-            else:
-                logging.warning("Custom time [arg] is less than 0. Using default settings")
-        except ValueError:
-            logging.error("Invalid argument for time: %s", args[2])
-    return default_time
+class ArgumentParser(argparse.ArgumentParser):
+    """Argument parser that reports errors without a traceback."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, f"AutoHibernate: error: {message}\n")
+
+
+def build_argument_parser():
+    parser = ArgumentParser(
+        prog="AutoHibernate",
+        description="Automatic System Hibernation",
+        allow_abbrev=False,
+        epilog=(
+            "Times are specified in seconds. The default countdown is 10 seconds.\n\n"
+            "Examples:\n  AutoHibernate\n  AutoHibernate -t 3600\n  AutoHibernate --time=600"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "-t", "--time", metavar="SECONDS", type=int, action="append"
+    )
+    return parser
+
+
+def parse_arguments(args=None, default_time=None):
+    """Validate CLI arguments and return the effective countdown time."""
+    if args is None:
+        args = sys.argv[1:]
+    elif args and args[0].endswith((".py", "AutoHibernate")):
+        args = args[1:]
+
+    namespace = build_argument_parser().parse_args(args)
+    if namespace.time is None:
+        return default_time
+    if len(namespace.time) != 1:
+        build_argument_parser().error("time may be specified only once")
+    if namespace.time[0] <= 0:
+        build_argument_parser().error("time must be greater than zero")
+    return namespace.time[0]
 
 @dataclass(frozen=True)
 class AppConfig:
@@ -305,7 +330,7 @@ def set_window_icon(root):
 class AutoHibernateApp:
     """Own the application window, configuration, and countdown lifecycle."""
 
-    def __init__(self, root):
+    def __init__(self, root, hibernation_time=None):
         self.root = root
         self.dev_mode = DEV_MODE
         self.hibernating = False
@@ -340,7 +365,10 @@ class AutoHibernateApp:
                     error
                 )
         config = load_config_from_file()
-        self.hibernation_time = parse_arguments(sys.argv, config.hibernation_time)
+        self.hibernation_time = (
+            hibernation_time if hibernation_time is not None
+            else config.hibernation_time
+        )
         self.target_fps = config.target_fps
         self.show_decimal_seconds = config.show_decimal_seconds
         self._build_widgets()
@@ -597,6 +625,16 @@ class AutoHibernateApp:
 
 def main():
     """Create the application and start the Tk event loop."""
+    try:
+        requested_time = parse_arguments()
+    except SystemExit as error:
+        return error.code if isinstance(error.code, int) else 2
+
+    config = load_config_from_file()
+    effective_time = (
+        requested_time if requested_time is not None
+        else config.hibernation_time
+    )
     if os.name != "nt":
         root = tk.Tk()
         root.withdraw()
@@ -608,7 +646,7 @@ def main():
         raise SystemExit(1)
 
     root = tk.Tk()
-    AutoHibernateApp(root)
+    AutoHibernateApp(root, effective_time)
     root.mainloop()
 
 if __name__ == "__main__":

@@ -54,7 +54,8 @@ Override the countdown time (in seconds) for a single run:
 ```powershell
 python main.py -t 30
 ```
-`/t` and `--time` work too. A value of `0` hibernates almost immediately (0.1 s).
+Supported forms are `-t 30`, `-t30`, `--time 30`, and `--time=30`. Use `-h` or
+`--help` to display CLI help. Time must be a positive integer in seconds.
 
 ## Configuration
 On first launch, a config file is created at:
