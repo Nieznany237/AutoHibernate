@@ -85,8 +85,6 @@ if DEV_MODE:
 
 # Application settings
 DEFAULT_HIBERNATION_TIME = 10  # Countdown time to hibernation (in seconds)
-DEFAULT_TARGET_FPS = 25  # Default frame rate
-MAX_TARGET_FPS = 60
 KEYBINDS_ENABLED = True  # Set to False to disable keybinds
 DEFAULT_FONT = ("Arial", 13)  # Font used in the application
 FOOTER_FONT = ("Arial", 8, "italic")  # Footer font
@@ -173,14 +171,12 @@ class AppConfig:
     """Validated application settings."""
 
     hibernation_time: int = DEFAULT_HIBERNATION_TIME
-    target_fps: int = DEFAULT_TARGET_FPS
     show_decimal_seconds: bool = False
 
     def to_json_dict(self):
         """Return the settings using the key names of config.json."""
         return {
             'HIBERNATION_TIME': self.hibernation_time,
-            'TARGET_FPS': self.target_fps,
             'SHOW_DECIMAL_SECONDS': self.show_decimal_seconds,
         }
 
@@ -269,7 +265,6 @@ def validate_config(data):
     """Turn raw settings into an AppConfig, replacing invalid values."""
     defaults = AppConfig()
     hib_time = data.get('HIBERNATION_TIME', defaults.hibernation_time)
-    target_fps = data.get('TARGET_FPS', defaults.target_fps)
     show_decimal_seconds = data.get(
         'SHOW_DECIMAL_SECONDS',
         defaults.show_decimal_seconds
@@ -280,31 +275,17 @@ def validate_config(data):
         logging.warning("HIBERNATION_TIME is set to %s, which is invalid. Using default value of %d seconds.", hib_time, defaults.hibernation_time)
         hib_time = defaults.hibernation_time
 
-    # Validate target_fps
-    if type(target_fps) is not int or target_fps <= 0:
-        logging.warning("TARGET_FPS is set to %s, which is invalid. Using default value of %d.", target_fps, defaults.target_fps)
-        target_fps = defaults.target_fps
-    elif target_fps > MAX_TARGET_FPS:
-        logging.warning(
-            "TARGET_FPS is set to %s, which exceeds the maximum of %d. "
-            "Capping it at %d.",
-            target_fps,
-            MAX_TARGET_FPS,
-            MAX_TARGET_FPS
-        )
-        target_fps = MAX_TARGET_FPS
-
     # Validate show_decimal_seconds
     if not isinstance(show_decimal_seconds, bool):
         logging.warning("SHOW_DECIMAL_SECONDS is set to %s, which is invalid. Using default value of %s.", show_decimal_seconds, defaults.show_decimal_seconds)
         show_decimal_seconds = defaults.show_decimal_seconds
 
-    return AppConfig(hib_time, target_fps, show_decimal_seconds)
+    return AppConfig(hib_time, show_decimal_seconds)
 
 def load_config_from_file():
     """Load configuration values, creating defaults when needed."""
     config = validate_config(read_config_data())
-    logging.info("Effective configuration:\n* HIBERNATION_TIME=%s, \n* TARGET_FPS=%s, \n* SHOW_DECIMAL_SECONDS=%s", config.hibernation_time, config.target_fps, config.show_decimal_seconds)
+    logging.info("Effective configuration:\n* HIBERNATION_TIME=%s, \n* SHOW_DECIMAL_SECONDS=%s", config.hibernation_time, config.show_decimal_seconds)
     return config
 
 def set_window_icon(root):
@@ -370,7 +351,6 @@ class AutoHibernateApp:
             hibernation_time if hibernation_time is not None
             else config.hibernation_time
         )
-        self.target_fps = config.target_fps
         self.show_decimal_seconds = config.show_decimal_seconds
         self._build_widgets()
 
