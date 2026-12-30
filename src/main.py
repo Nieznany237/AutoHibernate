@@ -330,7 +330,7 @@ def set_window_icon(root):
 class AutoHibernateApp:
     """Own the application window, configuration, and countdown lifecycle."""
 
-    def __init__(self, root, hibernation_time=None):
+    def __init__(self, root, hibernation_time=None, config=None):
         self.root = root
         self.dev_mode = DEV_MODE
         self.hibernating = False
@@ -364,7 +364,8 @@ class AutoHibernateApp:
                     "Could not hide the maximize/minimize buttons: %s",
                     error
                 )
-        config = load_config_from_file()
+        if config is None:
+            config = load_config_from_file()
         self.hibernation_time = (
             hibernation_time if hibernation_time is not None
             else config.hibernation_time
@@ -631,10 +632,6 @@ def main():
         return error.code if isinstance(error.code, int) else 2
 
     config = load_config_from_file()
-    effective_time = (
-        requested_time if requested_time is not None
-        else config.hibernation_time
-    )
     if os.name != "nt":
         root = tk.Tk()
         root.withdraw()
@@ -646,7 +643,7 @@ def main():
         raise SystemExit(1)
 
     root = tk.Tk()
-    AutoHibernateApp(root, effective_time)
+    AutoHibernateApp(root, requested_time, config=config)
     root.mainloop()
 
 if __name__ == "__main__":
