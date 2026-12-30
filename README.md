@@ -16,7 +16,7 @@ A small Windows utility that hibernates your PC after a short countdown. Launch 
 - Windows with hibernation enabled (`powercfg /hibernate on`)
 - Python 3.13 or later
 - Tkinter
-- [hPyT](https://github.com/Zingzy/hPyT)
+- Optional: [hPyT](https://github.com/Zingzy/hPyT) for title-bar styling
 
 ## Installation
 1. Download the source code from the repository.
@@ -54,7 +54,8 @@ Override the countdown time (in seconds) for a single run:
 ```powershell
 python main.py -t 30
 ```
-`/t` and `--time` work too. A value of `0` hibernates almost immediately (0.1 s).
+Supported forms are `-t 30`, `-t30`, `--time 30`, and `--time=30`. Use `-h` or
+`--help` to display CLI help. Time must be a positive integer in seconds.
 
 ## Configuration
 On first launch, a config file is created at:
@@ -66,10 +67,10 @@ On first launch, a config file is created at:
 | Key                    | Default | Description                                  |
 |------------------------|---------|----------------------------------------------|
 | `HIBERNATION_TIME`     | `10`    | Countdown length in seconds (positive integer) |
-| `TARGET_FPS`           | `25`    | Countdown refresh rate                       |
+| `TARGET_FPS`           | `25`    | Countdown refresh rate (capped at 60)         |
 | `SHOW_DECIMAL_SECONDS` | `false` | Show tenths of a second in the countdown     |
 
-Invalid values fall back to the defaults. The command-line option takes priority over the config file.
+Invalid values fall back to the defaults. If the config file is malformed, it is backed up as `config.json.bak` before defaults are recreated (a numbered backup is used if that file already exists). If `%APPDATA%` is unavailable or the config cannot be accessed, the app uses defaults for that run. The command-line option takes priority over the config file.
 
 ## Development
 Set the environment variable below to skip the real hibernation call while testing:
