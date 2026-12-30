@@ -86,6 +86,7 @@ if DEV_MODE:
 # Application settings
 DEFAULT_HIBERNATION_TIME = 10  # Countdown time to hibernation (in seconds)
 KEYBINDS_ENABLED = True  # Set to False to disable keybinds
+MAX_HIBERNATION_TIME = 7 * 24 * 60 * 60  # 7 days
 DEFAULT_FONT = ("Arial", 13)  # Font used in the application
 FOOTER_FONT = ("Arial", 8, "italic")  # Footer font
 BUTTON_FONT = ("Arial", 11) # Button font
@@ -158,12 +159,24 @@ def parse_arguments(args=None, default_time=None):
         args = args[1:]
 
     namespace = build_argument_parser().parse_args(args)
+
+    # Validate the time argument
     if namespace.time is None:
         return default_time
+
+    # Validate that only one time argument is provided and that it is within the allowed range
     if len(namespace.time) != 1:
         build_argument_parser().error("time may be specified only once")
+
+    # Validate that the time argument is a positive integer and does not exceed the maximum allowed hibernation time
     if namespace.time[0] <= 0:
         build_argument_parser().error("time must be greater than zero")
+
+    # Validate that the time argument does not exceed the maximum allowed hibernation time
+    if namespace.time[0] > MAX_HIBERNATION_TIME:
+        build_argument_parser().error(
+            f"time must not exceed {MAX_HIBERNATION_TIME} seconds [7 days]"
+        )
     return namespace.time[0]
 
 @dataclass(frozen=True)
@@ -271,7 +284,7 @@ def validate_config(data):
     )
 
     # Validate hib_time
-    if type(hib_time) is not int or hib_time <= 0:
+    if type(hib_time) is not int or not 0 < hib_time <= MAX_HIBERNATION_TIME:
         logging.warning("HIBERNATION_TIME is set to %s, which is invalid. Using default value of %d seconds.", hib_time, defaults.hibernation_time)
         hib_time = defaults.hibernation_time
 
