@@ -588,11 +588,11 @@ class AutoHibernateApp:
             logging.debug("No countdown scheduled to cancel.")
 
     def countdown(self):
-        """Update the countdown from a monotonic deadline."""
+        """Update the UI only when something visible is due to change."""
         total_time = self.hibernation_time
-        update_interval_ms = max(1, round(1000 / self.target_fps))
+        label_step = 0.1 if self.show_decimal_seconds else 1.0
         last_tick = time.monotonic()
-        deadline = time.monotonic() + total_time
+        deadline = last_tick + total_time
         last_text = None
 
         def update_time():
@@ -615,27 +615,41 @@ class AutoHibernateApp:
             last_tick = now
 
             remaining_time = max(deadline - now, 0)
+            if remaining_time == 0:
+                self.progress_bar["value"] = 100
+                self.hibernate_system_call()
+                return
+
             time_elapsed = total_time - remaining_time
+
+            # Round up to the next label step (1 s or 0.1 s)
+            units = math.ceil(remaining_time / label_step)
             if self.show_decimal_seconds:
-                value = f"{remaining_time:.1f}"
+                value = f"{units * label_step:.1f}"
             else:
-                value = str(math.ceil(remaining_time))
+                value = str(units)
 
             text = f"System will hibernate in\n{value} seconds"
             if text != last_text:
                 self.time_label.config(text=text)
                 last_text = text
 
-            self.progress_bar["value"] = min((time_elapsed / total_time) * 100, 100)
-            if remaining_time > 0:
-                self.countdown_after_id = self.root.after(
-                    update_interval_ms,
-                    update_time
-                )
+            self.progress_bar["value"] = (time_elapsed / total_time) * 100
 
-            else:
-                self.progress_bar["value"] = 100
-                self.hibernate_system_call()
+            # Sleep until the label or the progress bar next changes
+            width = self.progress_bar.winfo_width()
+            if width <= 1:  # not drawn yet
+                width = 240
+            seconds_per_pixel = total_time / width
+            next_pixel = seconds_per_pixel - (time_elapsed % seconds_per_pixel)
+            next_label = remaining_time - (units - 1) * label_step
+            delay = min(next_pixel, next_label, remaining_time)
+
+            # The 16 ms minimum limits updates to about 60 per second
+            self.countdown_after_id = self.root.after(
+                max(16, math.ceil(delay * 1000)),
+                update_time
+            )
 
         update_time()
 
