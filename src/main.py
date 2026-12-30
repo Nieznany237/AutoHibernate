@@ -591,16 +591,30 @@ class AutoHibernateApp:
         """Update the countdown from a monotonic deadline."""
         total_time = self.hibernation_time
         update_interval_ms = max(1, round(1000 / self.target_fps))
+        last_tick = time.monotonic()
         deadline = time.monotonic() + total_time
         last_text = None
 
         def update_time():
-            nonlocal last_text
+            nonlocal last_text, last_tick
             self.countdown_after_id = None
             if self.countdown_terminated:
                 return
 
-            remaining_time = max(deadline - time.monotonic(), 0)
+            now = time.monotonic()
+            missed_interval = now - last_tick
+            if missed_interval > 5:
+                self.countdown_terminated = True
+                self.time_label.config(text="Countdown terminated\n")
+                logging.warning(
+                    "Countdown update was delayed by %.1f seconds; "
+                    "terminating to prevent immediate hibernation.",
+                    missed_interval
+                )
+                return
+            last_tick = now
+
+            remaining_time = max(deadline - now, 0)
             time_elapsed = total_time - remaining_time
             if self.show_decimal_seconds:
                 value = f"{remaining_time:.1f}"
@@ -618,6 +632,7 @@ class AutoHibernateApp:
                     update_interval_ms,
                     update_time
                 )
+
             else:
                 self.progress_bar["value"] = 100
                 self.hibernate_system_call()
@@ -647,4 +662,4 @@ def main():
     root.mainloop()
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
