@@ -626,11 +626,17 @@ class AutoHibernateApp:
             delay = min(next_pixel, next_label, remaining_time)
 
             # The 16 ms minimum limits updates to about 60 per second
+            update_interval_ms = max(16, math.ceil(delay * 1000))
+            logging.debug(
+                "Countdown UI update scheduled every %.1f ms (%.1f updates/second).",
+                update_interval_ms,
+                1000 / update_interval_ms,
+            )
             self.countdown_after_id = self.root.after(
-                max(16, math.ceil(delay * 1000)),
+                update_interval_ms,
                 update_time
             )
-
+        
         update_time()
 
 def main():
